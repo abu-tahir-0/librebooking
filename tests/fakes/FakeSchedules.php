@@ -228,7 +228,7 @@ class FakeScheduleRepository implements IScheduleRepository
 
     public function GetCustomLayoutPeriods(Date $date, $scheduleId)
     {
-        return $this->_CustomLayouts[$date->Timestamp()];
+        return $this->_CustomLayouts[$date->Timestamp()] ?? [];
     }
 
     /**
@@ -248,7 +248,14 @@ class FakeScheduleRepository implements IScheduleRepository
      */
     public function GetCustomLayoutPeriodsInRange(Date $start, Date $end, $scheduleId)
     {
-        return [];
+        $queryEnd = $end->AddDays(1)->GetDate();
+        $periods = array_merge([], ...array_values($this->_CustomLayouts));
+
+        return array_values(array_filter(
+            array: $periods,
+            callback: static fn (SchedulePeriod $period): bool =>
+                $period->BeginDate()->Compare($start) >= 0 && $period->EndDate()->Compare($queryEnd) <= 0
+        ));
     }
 
     /**

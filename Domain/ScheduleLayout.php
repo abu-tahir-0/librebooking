@@ -1221,9 +1221,13 @@ class CustomScheduleLayout extends ScheduleLayout implements IScheduleLayout
         $slots = 0;
         $peakSlots = 0;
 
-        // The slots are stored per day: load the whole day, not the tail of it
-        // that starts at the reservation's start time.
-        foreach ($this->GetLayout($startDate->GetDate(), true) as $period) {
+        // A slot can span midnight in the viewer's timezone and be absent from both daily layouts.
+        $periods = $this->repository->GetCustomLayoutPeriodsInRange(
+            start: $startDate,
+            end: $endDate,
+            scheduleId: $this->scheduleId
+        );
+        foreach ($periods as $period) {
             if (!$period->IsReservable()) {
                 continue;
             }
