@@ -718,7 +718,7 @@ class ReservationSeries
             $startDate = $instance->StartDate()->ToTimezone($layout->Timezone());
             $endDate = $instance->EndDate()->ToTimezone($layout->Timezone());
 
-            if ($startDate->DateEquals($endDate)) {
+            if ($layout->UsesCustomLayout() || $startDate->DateEquals($endDate)) {
                 $count = $layout->GetSlotCount($startDate, $endDate);
                 Log::Debug('Slot count off peak %s, peak %s', $count->OffPeak, $count->Peak);
                 $instanceSlots += $count->OffPeak;

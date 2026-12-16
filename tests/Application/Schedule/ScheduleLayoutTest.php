@@ -1163,6 +1163,53 @@ class ScheduleLayoutTest extends TestBase
         }
     }
 
+    public function testCustomScheduleLayoutCountsSlotAcrossViewerMidnight(): void
+    {
+        $scheduleTimezone = 'America/New_York';
+        $day = Date::Parse(dateString: '2026-11-10', timezone: $scheduleTimezone);
+        $start = $day->SetTimeString('18:30');
+        $end = $day->SetTimeString('19:30');
+        $repository = new FakeScheduleRepository();
+        $repository->_AddCustomLayout(date: $day, periods: [
+            new SchedulePeriod(begin: $start, end: $end),
+            new SchedulePeriod(begin: $end, end: $day->SetTimeString('20:30')),
+        ]);
+        $layout = new CustomScheduleLayout(targetTimezone: 'UTC', scheduleId: 1, repository: $repository);
+        $viewerStart = $start->ToTimezone('UTC');
+        $viewerEnd = $end->ToTimezone('UTC');
+
+        $this->assertSame([], $layout->GetLayout($viewerStart->GetDate()));
+        $this->assertEquals(new SlotCount(offPeak: 1, peak: 0), $layout->GetSlotCount(startDate: $viewerStart, endDate: $viewerEnd));
+        $this->assertEquals(new SlotCount(offPeak: 0, peak: 0), $layout->GetSlotCount(
+            startDate: $viewerStart,
+            endDate: $viewerEnd->GetDate()
+        ));
+    }
+
+    public function testCustomScheduleLayoutChargesEachSlotOnceAcrossViewerMidnight(): void
+    {
+        $day = Date::Now()->ToTimezone('UTC')->AddDays(7)->GetDate();
+        $start = $day->SetTimeString('23:00');
+        $midnight = $day->AddDays(1);
+        $end = $midnight->AddHours(1);
+        $repository = new FakeScheduleRepository();
+        $repository->_AddCustomLayout(date: $day, periods: [new SchedulePeriod(begin: $start, end: $midnight)]);
+        $repository->_AddCustomLayout(date: $midnight, periods: [new SchedulePeriod(begin: $midnight, end: $end)]);
+        $layout = new CustomScheduleLayout(targetTimezone: 'UTC', scheduleId: 1, repository: $repository);
+        $resource = new FakeBookableResource(1);
+        $resource->SetCreditsPerSlot(5);
+        $series = new TestReservationSeries();
+        $series->WithResource($resource);
+        $series->WithCurrentInstance(new TestReservation(
+            referenceNumber: 'overnight',
+            reservationDate: new DateRange(begin: $start, end: $end)
+        ));
+
+        $series->CalculateCredits($layout);
+
+        $this->assertEquals(10, $series->CurrentInstance()->GetCreditsRequired());
+    }
+
     public function testCustomScheduleLayoutChargesCredits(): void
     {
         // Credits count only for reservations that end in the future.
